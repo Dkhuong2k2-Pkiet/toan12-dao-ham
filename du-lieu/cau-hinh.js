@@ -3,5 +3,5 @@
 window.CAU_HINH = {
   giaoVien: 'Tạ Ngọc Duy Khương',
   truong: 'Trường THPT Phạm Kiệt',
-  urlKetQua: ''
+  urlKetQua: 'https://script.google.com/macros/s/AKfycbzyVob_FBNsG2LyTtVRR1XkBgC5D8JgVloDlEAVJatBW6V-GcvIm340ZQyPaoYPnsRntQ/exec'
 };
