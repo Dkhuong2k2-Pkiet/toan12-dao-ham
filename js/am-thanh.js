@@ -1,6 +1,10 @@
-/* am-thanh.js — Âm thanh tổng hợp bằng Web Audio API (không cần file âm thanh). */
+/* am-thanh.js — Âm thanh tổng hợp bằng Web Audio API (không cần file âm thanh).
+   CHỈNH ÂM LƯỢNG: sửa hai số ngay bên dưới (1.0 = mức chuẩn; tăng lên để to hơn, ví dụ 2.0). */
 (function (root) {
   'use strict';
+  const AM_LUONG_CHUNG = 1.8;   // âm lượng tổng (hiệu ứng + nhạc)
+  const AM_LUONG_NHAC  = 0.7;   // nhạc nền so với hiệu ứng (0.3 = nhỏ, 1.0 = to bằng hiệu ứng)
+
   let ctx = null, master = null, musicGain = null, musicTimer = null;
   const st = { tat: false, nhac: false };
   try { const s = JSON.parse(localStorage.getItem('htq-am-thanh') || '{}'); st.tat = !!s.tat; st.nhac = !!s.nhac; } catch (e) {}
@@ -9,9 +13,14 @@
   function ac() {
     if (!ctx) {
       const AC = root.AudioContext || root.webkitAudioContext; if (!AC) return null;
-      ctx = new AC(); master = ctx.createGain(); master.gain.value = 0.5; master.connect(ctx.destination);
+      ctx = new AC();
+      master = ctx.createGain(); master.gain.value = AM_LUONG_CHUNG;
+      // bộ nén chống méo tiếng khi nhiều âm chồng lên nhau và khi tăng âm lượng
+      const nen = ctx.createDynamicsCompressor();
+      nen.threshold.value = -10; nen.knee.value = 12; nen.ratio.value = 10; nen.attack.value = 0.003; nen.release.value = 0.2;
+      master.connect(nen); nen.connect(ctx.destination);
     }
-    if (ctx.state === 'suspended') ctx.resume();
+    if (ctx.state !== 'running') { try { ctx.resume(); } catch (e) {} }
     return ctx;
   }
   /** một nốt: tần số, bắt đầu sau t giây, độ dài, kiểu sóng, âm lượng */
@@ -66,11 +75,11 @@
   const BASS = [48, 48, 45, 45, 41, 41, 43, 43];
   function startMusic() {
     if (musicTimer || st.tat || !st.nhac || !ac()) return;
-    musicGain = ctx.createGain(); musicGain.gain.value = 0.18; musicGain.connect(master);
+    musicGain = ctx.createGain(); musicGain.gain.value = AM_LUONG_NHAC; musicGain.connect(master);
     let i = 0;
     const step = () => {
-      tone(N(MELODY[i % MELODY.length]), 0, 0.28, 'triangle', 0.18, null, musicGain);
-      if (i % 2 === 0) tone(N(BASS[(i / 2) % BASS.length]), 0, 0.5, 'sine', 0.25, null, musicGain);
+      tone(N(MELODY[i % MELODY.length]), 0, 0.28, 'triangle', 0.3, null, musicGain);
+      if (i % 2 === 0) tone(N(BASS[(i / 2) % BASS.length]), 0, 0.5, 'sine', 0.4, null, musicGain);
       i++;
     };
     step(); musicTimer = setInterval(step, 300);
@@ -86,4 +95,12 @@
     /** gọi sau lần chạm đầu tiên của người chơi (trình duyệt chỉ cho phát âm thanh sau thao tác) */
     moKhoa() { ac(); startMusic(); }
   };
+
+  /* Mở khoá âm thanh ở mọi kiểu chạm (điện thoại iPhone/Android cần 'touchend' hoặc 'click'),
+     và bật lại khi quay lại tab hoặc khi trình duyệt tự tạm dừng âm thanh. */
+  if (typeof document !== 'undefined') {
+    const mo = () => { if (st.tat) return; ac(); startMusic(); if (ctx && ctx.state === 'running') ['pointerdown', 'touchend', 'click', 'keydown'].forEach(ev => document.removeEventListener(ev, mo, true)); };
+    ['pointerdown', 'touchend', 'click', 'keydown'].forEach(ev => document.addEventListener(ev, mo, true));
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && ctx && ctx.state !== 'running') { try { ctx.resume(); } catch (e) {} } });
+  }
 })(window);
